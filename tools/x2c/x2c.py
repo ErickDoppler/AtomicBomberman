@@ -181,8 +181,12 @@ class Translator:
             self.d.update(pickle.load(open(pk, "rb"))["insns"])
         self.lo, self.hi = 0x401000, 0x458000
         self.syms = {}
+        self.hook = (0, 0)                                    # the asm glue (.text.hook) in the platform part of the build
         if mapfile:
             for line in open(mapfile, errors="replace"):
+                h = re.match(r"\s+\.text\.hook\s+0x([0-9a-f]+)\s+0x([0-9a-f]+)", line)
+                if h:
+                    self.hook = (int(h.group(1), 16), int(h.group(1), 16) + int(h.group(2), 16))
                 g = re.match(r"\s+0x([0-9a-f]{8})\s+(\S+)\s*$", line)
                 if g:
                     self.syms.setdefault(int(g.group(1), 16), g.group(2))
@@ -195,7 +199,7 @@ class Translator:
         entries = {im.entry}
         for a2, n2 in self.syms.items():
             if n2 in ("_bm_entry", "bm_entry"): entries.add(a2)
-            if 0x4b2f40 <= a2 < 0x4b32a4 and a2 in d: entries.add(a2)   # the asm glue the platform layer calls (bm_g_text ...)          # the original entry point of the patched game
+            if self.hook[0] <= a2 < self.hook[1] and a2 in d: entries.add(a2)   # the asm glue the platform layer calls (bm_g_text ...)          # the original entry point of the patched game
         for a, i in d.items():
             if i["flow"] == "call" and i["target"] is not None:
                 entries.add(i["target"])

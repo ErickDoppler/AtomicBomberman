@@ -62,7 +62,7 @@ loc_004110cc:
     call sub_0040c06a
     cmp eax, 1
     jne loc_00411178
-    call sub_0040f3a8
+    call bm_wait_begin
     call sub_0041043c
 loc_004110e4:
     call bm_pump
@@ -77,7 +77,7 @@ loc_00411110:
     call sub_0040f3c7
     test eax, eax
     je loc_004110e4
-    call bm_assign_slots
+    call bm_wait_done
     mov dword ptr [ebp - 0x1c], 0
 loc_00411125:
     cmp dword ptr [ebp - 0x1c], 0xa

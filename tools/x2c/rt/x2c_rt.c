@@ -1,4 +1,7 @@
 #include "x2c_rt.h"
+#ifdef X2C_PROF
+#include <unistd.h>
+#endif
 
 #ifndef X2C_UNITY
 uint32_t eax, ecx, edx, ebx, esp, ebp, esi, edi;
@@ -96,7 +99,7 @@ static uint64_t prof_n[0x57000];
 static void prof_dump(void) {
     int k, i; 
     fprintf(stderr, "most called functions:\n");
-    for (k = 0; k < 30; k++) {
+    for (k = 0; k < 80; k++) {
         uint64_t best = 0; int bi = -1;
         for (i = 0; i < 0x57000; i++) if (prof_n[i] > best) { best = prof_n[i]; bi = i; }
         if (bi < 0) break;
@@ -108,10 +111,14 @@ int sys_thread(void (*fn)(void *), void *arg);
 void sys_sleep(unsigned ms);
 static volatile uint32_t cur_fn;
 static volatile int prof_run = 1;
-static void sampler(void *a) { (void)a; while (prof_run) { uint32_t c = cur_fn; if (c >= 0x401000 && c < 0x458000) prof_n[c - 0x401000]++; sys_sleep(0); } }
+static void sampler(void *a) {          /* X2C_PROF_AT=<seconds>: count the calls of the five seconds before that moment, list, exit */
+    const char *at = getenv("X2C_PROF_AT"); int s = at ? atoi(at) : 30; (void)a;
+    sys_sleep((unsigned)(s - 5) * 1000u); memset(prof_n, 0, sizeof prof_n); sys_sleep(5000);
+    prof_dump(); fflush(0); _exit(0);
+}
 void x2c_enter(uint32_t va) {
     static int reg;
-    if (!reg) { reg = 1; atexit(prof_dump); sys_thread(sampler, 0); }
-    cur_fn = va;
+    if (!reg) { reg = 1; sys_thread(sampler, 0); }
+    if (va >= 0x401000 && va < 0x458000) prof_n[va - 0x401000]++;
 }
 #endif

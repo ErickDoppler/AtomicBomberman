@@ -14,6 +14,7 @@
 bm_net_session:
     pushad
     mov dword ptr [d_00464828], 1
+    mov dword ptr [d_004600ec], 0           # a new session: the host has not opened the setup screen yet (see bm_wait_begin)
     push offset d_00460140
     push eax
     call _bm_role_hook
@@ -30,6 +31,20 @@ bm_net_session:
     jmp sub_0040c839
 2:  mov eax, 1                              # cancelled: the session fails at once, as if it could not connect
     ret
+
+# --- a joining player waits for the host's setup screen --------------------------------------
+# The client's setup screen (0x4110cc) waits until the host's "setup screen is open" message has set d_004600ec.  The
+# original cleared that flag right before waiting (call sub_0040f3a8).  Over TCP a fast host's message can arrive and be
+# handled just BEFORE that: the flag was cleared again and the joining player waited for ever.  So the flag is no longer
+# cleared before the wait (bm_wait_begin) but when it has been used (bm_wait_done), and at the start of a session.
+    .globl bm_wait_begin
+bm_wait_begin:
+    ret
+
+    .globl bm_wait_done
+bm_wait_done:
+    mov dword ptr [d_004600ec], 0
+    jmp bm_assign_slots
 
 # --- intro ---------------------------------------------------------------------------------
 # The start-up sequence (sub_0042b060) shows the publisher logos and the title screen with its

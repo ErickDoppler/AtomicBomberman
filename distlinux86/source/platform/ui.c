@@ -80,6 +80,22 @@ static void draw_players(int first_row) {
     }
 }
 
+/* Is the server address complete?  Either an IP address - four numbers 0..255 separated by dots - or a host name (it
+   contains a letter and does not end in a dot).  Enter only leaves the field when it is, so that a half-typed address
+   keeps the cursor. */
+static int address_complete(const char *t) {
+    int i, dots = 0, digits = 0, value = 0, letters = 0, n = bm_strlen(t);
+    if (n == 0) return 0;
+    for (i = 0; i < n; i++) if ((t[i] | 32) >= 'a' && (t[i] | 32) <= 'z') letters = 1;
+    if (letters) return t[n - 1] != '.' && t[n - 1] != '-';
+    for (i = 0; i < n; i++) {
+        if (t[i] >= '0' && t[i] <= '9') { value = value * 10 + (t[i] - '0'); if (++digits > 3 || value > 255) return 0; }
+        else if (t[i] == '.') { if (!digits) return 0; dots++; digits = 0; value = 0; }
+        else return 0;
+    }
+    return dots == 3 && digits > 0;
+}
+
 /* ---------------------------------------------------------------- server lobby */
 int bm_lobby_server(void) {
     char addrs[160], portbuf[8], status[120], line[200];
@@ -156,6 +172,7 @@ int bm_lobby_client(void) {
     char status[160], line[200], portbuf[8];
     char names[10][NAMELEN];
     int sel = 0, result = 0, done = 0, shown_state = -1, last_state = 0, n;
+    const char *wrong = 0;                       /* why Enter did not leave the field being typed */
     bm_utoa(portbuf, (unsigned)bm_cfg.jport);
     static const int rows[5] = { 0, 1, 2, ROW_START, ROW_BACK };
     layout();
@@ -194,7 +211,7 @@ int bm_lobby_client(void) {
             bm_strcpy(line, "TCP Port: "); bm_strcat(line, portbuf); bm_strcat(line, caret(sel == 1));
             row(1, line);
             row(2, st == 1 ? "Join  (connecting...)" : "Join");
-            row(3, sel == 0 ? "Type the server address or name, Enter = next" : sel == 1 ? "Type the TCP port, Enter = next" : status);
+            row(3, wrong && sel < 2 ? wrong : sel == 0 ? "Type the server address or name, Enter = next" : sel == 1 ? "Type the TCP port, Enter = next" : status);
         }
         row(ROW_START, st == 2 && n >= 2 ? "Start Game" : "Start Game  (needs a connection to a host)");
         row(ROW_BACK, "Back");
@@ -207,6 +224,7 @@ int bm_lobby_client(void) {
         key = bm_g_key();
         if (key == -1 || key == -2) continue;
         bm_log("ui: join screen key %x, row %d", key, sel);
+        if (key != K_ENTER) wrong = 0;
         switch (key) {
         case K_UP:   sel = st == 2 ? (sel == 3 ? 4 : 3) : (sel + 4) % 5; break;
         case K_DOWN: sel = st == 2 ? (sel == 3 ? 4 : 3) : (sel + 1) % 5; break;
@@ -215,12 +233,15 @@ int bm_lobby_client(void) {
             if (st == 2 && sel < 3) sel = 3;
             if (sel == 4) { done = 1; break; }
             if (sel == 0 || sel == 1) {                                          /* a text field: Enter goes on to the next row */
-                if (key == K_ENTER) sel++;
+                if (key != K_ENTER) break;
+                if (sel == 0 && !address_complete(bm_cfg.address)) wrong = "Finish the address first, like 192.168.1.20";
+                else if (sel == 1 && !parse_port(portbuf)) wrong = "Type a TCP port from 1 to 65535";
+                else { wrong = 0; sel++; }
                 break;
             }
             if (sel == 2) {
                 int p = parse_port(portbuf);
-                if (!bm_cfg.address[0]) bm_strcpy(status, "Type the address of the server first");
+                if (!address_complete(bm_cfg.address)) { bm_strcpy(status, "The server address is not complete"); sel = 0; wrong = "Finish the address first, like 192.168.1.20"; }
                 else if (!p) bm_strcpy(status, "That is not a valid TCP port (1 - 65535)");
                 else if (st != 1) { bm_cfg.jport = p; bm_net_connect(bm_cfg.address, p); shown_state = -1; }
             } else if (sel == 3) {

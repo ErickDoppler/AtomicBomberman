@@ -17,7 +17,7 @@ OUTDIR = ROOT + r"\src\asm"
 CHUNK = 0x10000
 # calls redirected to hand-written stubs in src/asm/hooks.s (target address -> stub label)
 PATCH_CALLS = {0x40c839: "bm_net_session", 0x42b060: "bm_intro", 0x40ea1e: "bm_pump"}
-PATCH_SITES = {0x411034: "bm_assign_slots", 0x411119: "bm_assign_slots", 0x411709: "bm_setup_key",
+PATCH_SITES = {0x411034: "bm_assign_slots", 0x4110da: "bm_wait_begin", 0x411119: "bm_wait_done", 0x411709: "bm_setup_key",
                0x425998: "bm_nap", 0x42619d: "bm_nap", 0x410d8e: "bm_nap"}      # individual call sites redirected (address -> stub): default controllers of the setup screen
 APPLIED = set()
 

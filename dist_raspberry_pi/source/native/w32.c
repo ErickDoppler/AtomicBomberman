@@ -67,8 +67,41 @@ static void to_host_path(const char *in, char *out, size_t cap) {
 }
 #ifdef _WIN32
 static void resolve(const char *in, char *out, size_t cap) { to_host_path(in, out, cap); }
+static void dir_forget(void) {}
 #else
 static int exists(const char *p) { struct stat st; return stat(p, &st) == 0; }
+/* The game looks up thousands of sound files with names whose case differs from the files'.  Reading the folder for every
+ * name took many seconds of black screen on a Raspberry Pi, so a folder is read once and its names are kept sorted. */
+#define NDIRS 8
+typedef struct { char dir[1024]; char **names; int n; unsigned used; } dircache_t;
+static dircache_t dirs[NDIRS];
+static unsigned dir_clock;
+static int name_cmp(const void *a, const void *b) { return strcasecmp(*(const char *const *)a, *(const char *const *)b); }
+static void dir_drop(dircache_t *c) { int i; for (i = 0; i < c->n; i++) free(c->names[i]); free(c->names); memset(c, 0, sizeof *c); }
+static void dir_forget(void) { int i; for (i = 0; i < NDIRS; i++) dir_drop(&dirs[i]); }      /* a file was created or removed */
+static const char *dir_find(const char *dir, const char *name) {
+    dircache_t *c = 0; int i, oldest = 0, cap = 0; DIR *d; struct dirent *e; const char *key = name, **hit;
+    for (i = 0; i < NDIRS; i++) {
+        if (dirs[i].names && !strcmp(dirs[i].dir, dir)) { c = &dirs[i]; break; }
+        if (dirs[i].used < dirs[oldest].used) oldest = i;
+    }
+    if (!c) {
+        d = opendir(dir);
+        if (!d) return 0;
+        c = &dirs[oldest]; dir_drop(c);
+        snprintf(c->dir, sizeof c->dir, "%s", dir);
+        while ((e = readdir(d)) != 0) {
+            if (c->n == cap) { cap = cap ? cap * 2 : 256; c->names = realloc(c->names, (size_t)cap * sizeof *c->names); }
+            c->names[c->n++] = strdup(e->d_name);
+        }
+        closedir(d);
+        if (c->names) qsort(c->names, (size_t)c->n, sizeof *c->names, name_cmp);
+    }
+    c->used = ++dir_clock;
+    if (!c->names) return 0;
+    hit = bsearch(&key, c->names, (size_t)c->n, sizeof *c->names, name_cmp);
+    return hit ? *hit : 0;
+}
 static void resolve(const char *in, char *out, size_t cap) {
     char tmp[1024], *p, *seg; size_t n;
     to_host_path(in, tmp, sizeof tmp);
@@ -77,19 +110,16 @@ static void resolve(const char *in, char *out, size_t cap) {
     p = tmp;
     if (*p == '/') { out[n++] = '/'; out[n] = 0; while (*p == '/') p++; }
     while (*p) {
-        DIR *d; struct dirent *e; char name[256]; size_t l = 0; int found = 0;
+        char name[256]; size_t l = 0; const char *real;
         seg = p;
         while (*p && *p != '/') p++;
         l = (size_t)(p - seg); if (l > 255) l = 255;
         memcpy(name, seg, l); name[l] = 0;
         while (*p == '/') p++;
-        if (!strcmp(name, ".") || !strcmp(name, "..") || !name[0]) { if (n + l + 2 < cap) { memcpy(out + n, name, l); n += l; if (*p) out[n++] = '/'; out[n] = 0; } continue; }
-        d = opendir(n ? out : ".");
-        if (d) {
-            while ((e = readdir(d)) != 0) if (!strcasecmp(e->d_name, name)) { snprintf(name, sizeof name, "%s", e->d_name); found = 1; break; }
-            closedir(d);
+        if (strcmp(name, ".") && strcmp(name, "..") && name[0]) {
+            real = dir_find(n ? out : ".", name);
+            if (real) snprintf(name, sizeof name, "%s", real);
         }
-        (void)found;
         if (n + strlen(name) + 2 >= cap) break;
         memcpy(out + n, name, strlen(name)); n += strlen(name);
         if (*p) out[n++] = '/';
@@ -126,6 +156,7 @@ static HANDLE w_CreateFileA(LPCSTR name, DWORD acc, DWORD share, void *sa, DWORD
     }
     f = fopen(path, mode);
     if (!f) { set_err(errno == ENOENT ? ERROR_PATH_NOT_FOUND : 5); return INVALID_HANDLE_VALUE; }
+    if (!ex) dir_forget();
     set_err(0);
     return fh_new(f);
 }
@@ -174,13 +205,14 @@ static DWORD w_GetFileAttributesA(LPCSTR name) {
     if (stat(path, &st)) { set_err(ERROR_FILE_NOT_FOUND); return 0xFFFFFFFFu; }
     return S_ISDIR(st.st_mode) ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
 }
-static BOOL w_DeleteFileA(LPCSTR name) { char path[1024]; resolve(name, path, sizeof path); return remove(path) == 0; }
+static BOOL w_DeleteFileA(LPCSTR name) { char path[1024]; int ok; resolve(name, path, sizeof path); ok = remove(path) == 0; dir_forget(); return ok; }
 static BOOL w_CreateDirectoryA(LPCSTR name, void *sa) {
     char path[1024]; (void)sa;
     resolve(name, path, sizeof path);
 #ifdef _WIN32
     return mkdir(path) == 0;
 #else
+    dir_forget();
     return mkdir(path, 0755) == 0;
 #endif
 }

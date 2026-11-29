@@ -265,7 +265,6 @@ void f_0040f320(void);
 void f_0040f342(void);
 void f_0040f364(void);
 void f_0040f386(void);
-void f_0040f3a8(void);
 void f_0040f3c7(void);
 void f_0040f3e9(void);
 void f_0040f48c(void);
@@ -1697,28 +1696,30 @@ void f_00457e26(void);
 void f_00457e2c(void);
 void f_00457e32(void);
 void f_00457e38(void);
-void f_004b2f40(void);
-void f_004b2f84(void);
-void f_004b2f9a(void);
-void f_004b2fb1(void);
-void f_004b2fbe(void);
-void f_004b2fc6(void);
-void f_004b2ffb(void);
-void f_004b300b(void);
-void f_004b3013(void);
-void f_004b301b(void);
-void f_004b3027(void);
-void f_004b3037(void);
-void f_004b3069(void);
-void f_004b30a2(void);
-void f_004b30d0(void);
-void f_004b30f9(void);
-void f_004b312f(void);
-void f_004b3137(void);
-void f_004b3245(void);
-void f_004b3257(void);
-void f_004b3283(void);
-void f_004b3290(void);
+void f_004b31a0(void);
+void f_004b31ee(void);
+void f_004b31ef(void);
+void f_004b31fe(void);
+void f_004b3214(void);
+void f_004b322b(void);
+void f_004b3238(void);
+void f_004b3240(void);
+void f_004b3275(void);
+void f_004b3285(void);
+void f_004b328d(void);
+void f_004b3295(void);
+void f_004b32a1(void);
+void f_004b32b1(void);
+void f_004b32e3(void);
+void f_004b331c(void);
+void f_004b334a(void);
+void f_004b3373(void);
+void f_004b33a9(void);
+void f_004b33b1(void);
+void f_004b34bf(void);
+void f_004b34d1(void);
+void f_004b34fd(void);
+void f_004b350a(void);
 const x2c_fn_t x2c_ftab[] = {
     { 0x00401010, f_00401010 },
     { 0x0040104c, f_0040104c },
@@ -1986,7 +1987,6 @@ const x2c_fn_t x2c_ftab[] = {
     { 0x0040f342, f_0040f342 },
     { 0x0040f364, f_0040f364 },
     { 0x0040f386, f_0040f386 },
-    { 0x0040f3a8, f_0040f3a8 },
     { 0x0040f3c7, f_0040f3c7 },
     { 0x0040f3e9, f_0040f3e9 },
     { 0x0040f48c, f_0040f48c },
@@ -3418,27 +3418,29 @@ const x2c_fn_t x2c_ftab[] = {
     { 0x00457e2c, f_00457e2c },
     { 0x00457e32, f_00457e32 },
     { 0x00457e38, f_00457e38 },
-    { 0x004b2f40, f_004b2f40 },
-    { 0x004b2f84, f_004b2f84 },
-    { 0x004b2f9a, f_004b2f9a },
-    { 0x004b2fb1, f_004b2fb1 },
-    { 0x004b2fbe, f_004b2fbe },
-    { 0x004b2fc6, f_004b2fc6 },
-    { 0x004b2ffb, f_004b2ffb },
-    { 0x004b300b, f_004b300b },
-    { 0x004b3013, f_004b3013 },
-    { 0x004b301b, f_004b301b },
-    { 0x004b3027, f_004b3027 },
-    { 0x004b3037, f_004b3037 },
-    { 0x004b3069, f_004b3069 },
-    { 0x004b30a2, f_004b30a2 },
-    { 0x004b30d0, f_004b30d0 },
-    { 0x004b30f9, f_004b30f9 },
-    { 0x004b312f, f_004b312f },
-    { 0x004b3137, f_004b3137 },
-    { 0x004b3245, f_004b3245 },
-    { 0x004b3257, f_004b3257 },
-    { 0x004b3283, f_004b3283 },
-    { 0x004b3290, f_004b3290 },
+    { 0x004b31a0, f_004b31a0 },
+    { 0x004b31ee, f_004b31ee },
+    { 0x004b31ef, f_004b31ef },
+    { 0x004b31fe, f_004b31fe },
+    { 0x004b3214, f_004b3214 },
+    { 0x004b322b, f_004b322b },
+    { 0x004b3238, f_004b3238 },
+    { 0x004b3240, f_004b3240 },
+    { 0x004b3275, f_004b3275 },
+    { 0x004b3285, f_004b3285 },
+    { 0x004b328d, f_004b328d },
+    { 0x004b3295, f_004b3295 },
+    { 0x004b32a1, f_004b32a1 },
+    { 0x004b32b1, f_004b32b1 },
+    { 0x004b32e3, f_004b32e3 },
+    { 0x004b331c, f_004b331c },
+    { 0x004b334a, f_004b334a },
+    { 0x004b3373, f_004b3373 },
+    { 0x004b33a9, f_004b33a9 },
+    { 0x004b33b1, f_004b33b1 },
+    { 0x004b34bf, f_004b34bf },
+    { 0x004b34d1, f_004b34d1 },
+    { 0x004b34fd, f_004b34fd },
+    { 0x004b350a, f_004b350a },
     { 0, 0 } };
-const unsigned x2c_nftab = 1720;
+const unsigned x2c_nftab = 1721;

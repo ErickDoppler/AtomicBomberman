@@ -3,26 +3,84 @@
 #include "bm.h"
 #include "vfs.h"
 #include "host.h"
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
 
+/* sounds.idx, next to the sounds (tools/make_sound_index.py): "name <tab> file size <tab> decoded size" per line.  The
+   game asks for the size of every sound at start; opening some 2000 files for that is seconds of black screen on an SD
+   card. */
+typedef struct { const char *name; DWORD file, pcm; } sound_t;
+static sound_t *idx;
+static int nidx;
+static int idx_cmp(const void *a, const void *b) { return strcasecmp(((const sound_t *)a)->name, ((const sound_t *)b)->name); }
+static void idx_load(const char *dir, size_t dirlen) {
+    HANDLE (*cf)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE) = bm_api("kernel32.dll", "CreateFileA");
+    DWORD (*gfs)(HANDLE, LPDWORD) = bm_api("kernel32.dll", "GetFileSize");
+    BOOL (*rf)(HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED) = bm_api("kernel32.dll", "ReadFile");
+    BOOL (*ch)(HANDLE) = bm_api("kernel32.dll", "CloseHandle");
+    char file[1024], *text, *line, *end; DWORD size, got = 0; HANDLE h; int cap = 0;
+    snprintf(file, sizeof file, "%.*ssounds.idx", (int)dirlen, dir);
+    h = cf(file, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    size = gfs(h, 0);
+    text = size < 0x1000000 ? malloc((size_t)size + 1) : 0;           /* kept: the names point into it */
+    if (text) rf(h, text, size, &got, 0);
+    ch(h);
+    if (!text) return;
+    text[got] = 0;
+    for (line = text; line < text + got; line = end + 1) {
+        char *t1, *t2;
+        end = strchr(line, '\n');
+        if (!end) break;
+        *end = 0;
+        t1 = strchr(line, '\t');
+        t2 = t1 ? strchr(t1 + 1, '\t') : 0;
+        if (!t2) continue;
+        *t1 = 0;
+        if (nidx == cap) { sound_t *grown = realloc(idx, (size_t)(cap = cap ? cap * 2 : 2048) * sizeof *idx); if (!grown) break; idx = grown; }
+        idx[nidx].name = line; idx[nidx].file = (DWORD)strtoul(t1 + 1, 0, 10); idx[nidx].pcm = (DWORD)strtoul(t2 + 1, 0, 10); nidx++;
+    }
+    if (nidx) qsort(idx, (size_t)nidx, sizeof *idx, idx_cmp);
+}
+/* the decoded size from the list, or 0 when the list does not know this very file */
+static DWORD idx_find(const char *path, DWORD filesize) {
+    static int loaded;
+    const char *name = path + strlen(path); sound_t key, *hit;
+    while (name > path && name[-1] != '/' && name[-1] != '\\') name--;
+    if (!loaded) { loaded = 1; idx_load(path, (size_t)(name - path)); }
+    if (!nidx) return 0;
+    key.name = name;
+    hit = bsearch(&key, idx, (size_t)nidx, sizeof *idx, idx_cmp);
+    return hit && hit->file == filesize ? hit->pcm : 0;
+}
+
+/* fallback: the size of the Ogg file itself, as the folder listing reports it */
 DWORD bm_ogg_pcm_size(const char *path, DWORD fallback) {
+    DWORD known = idx_find(path, fallback);
+    if (known) return known;
     HANDLE (*cf)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE) = bm_api("kernel32.dll", "CreateFileA");
     DWORD (*gfs)(HANDLE, LPDWORD) = bm_api("kernel32.dll", "GetFileSize");
     DWORD (*sfp)(HANDLE, LONG, PLONG, DWORD) = bm_api("kernel32.dll", "SetFilePointer");
     BOOL (*rf)(HANDLE, LPVOID, DWORD, LPDWORD, LPOVERLAPPED) = bm_api("kernel32.dll", "ReadFile");
     BOOL (*ch)(HANDLE) = bm_api("kernel32.dll", "CloseHandle");
     HANDLE h = cf(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
-    unsigned char buf[70000]; DWORD size, got = 0, res = fallback; int i;
+    unsigned char buf[70000]; DWORD size, got = 0, res = fallback, want; int i, found = 0;
     if (h == INVALID_HANDLE_VALUE) return fallback;
     size = gfs(h, 0);
-    sfp(h, size > sizeof buf ? (LONG)(size - sizeof buf) : 0, 0, FILE_BEGIN);
-    rf(h, buf, sizeof buf, &got, 0);
+    for (want = 8192; !found; want = sizeof buf) {          /* the last page is nearly always within the last 8 KB */
+        sfp(h, size > want ? (LONG)(size - want) : 0, 0, FILE_BEGIN);
+        rf(h, buf, want, &got, 0);
+        for (i = (int)got - 14; i >= 0; i--)
+            if (buf[i] == 'O' && buf[i + 1] == 'g' && buf[i + 2] == 'g' && buf[i + 3] == 'S') {
+                unsigned lo = buf[i + 6] | (buf[i + 7] << 8) | (buf[i + 8] << 16) | ((unsigned)buf[i + 9] << 24);
+                res = lo * 4;                                 /* frames * 2 channels * 2 bytes */
+                found = 1;
+                break;
+            }
+        if (want == sizeof buf || want >= size) break;
+    }
     ch(h);
-    for (i = (int)got - 14; i >= 0; i--)
-        if (buf[i] == 'O' && buf[i + 1] == 'g' && buf[i + 2] == 'g' && buf[i + 3] == 'S') {
-            unsigned lo = buf[i + 6] | (buf[i + 7] << 8) | (buf[i + 8] << 16) | ((unsigned)buf[i + 9] << 24);
-            res = lo * 4;                                 /* frames * 2 channels * 2 bytes */
-            break;
-        }
     return res;
 }
 

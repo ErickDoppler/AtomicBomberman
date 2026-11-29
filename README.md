@@ -206,6 +206,11 @@ the small display path shows about 40 of them per second. Use a good power suppl
 a Pi 3; it installs gcc and SDL2 if missing) and start `atomicbomberman/AtomicBomberman.sh`, or Games -> Atomic Bomberman in the
 desktop menu. Tested on a Pi 3 Model B, 64-bit, with desktop; 32-bit systems, the plain console and other models are untested.
 
+Start-up on that Pi, file cache empty: about 6 s of black screen while the OpenGL driver loads, then the "loading data" bar,
+then the main menu after about 14 s in all.  `DATA/SOUND/sounds.idx` (made by `tools/make_sound_index.py`) lists the size of
+every sound, so that the game does not open some 2000 files between the loading bar and the menu.  Joining a network game
+was tested up to the player setup screen, with the position locked.
+
 ## Not done / not verified
 
 * Not tested on Windows 7, 8 or 11 (only on Windows 10); the manifest and compat-layer logic
