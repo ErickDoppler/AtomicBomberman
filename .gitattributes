@@ -2,3 +2,6 @@
 *.bat text eol=crlf
 *.sh text eol=lf
 *.py text eol=lf
+# the game data and libraries of the Linux distribution are stored byte for byte
+distlinux86/source/DATA/** -text
+distlinux86/source/libs/** -text
