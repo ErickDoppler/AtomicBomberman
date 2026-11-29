@@ -211,6 +211,9 @@ then the main menu after about 14 s in all.  `DATA/SOUND/sounds.idx` (made by `t
 every sound, so that the game does not open some 2000 files between the loading bar and the menu.  Joining a network game
 was tested up to the player setup screen, with the position locked.
 
+The game folder may be anywhere: the game keeps its own paths in buffers of about 100 characters, so it is given `.` (the
+program's folder, made the current one) as its home instead of the full path.
+
 ## Not done / not verified
 
 * Not tested on Windows 7, 8 or 11 (only on Windows 10); the manifest and compat-layer logic
@@ -227,7 +230,7 @@ was tested up to the player setup screen, with the position locked.
 * The Vorbis encoding is lossy; use `--quality` in `pack_assets.py` to trade size for fidelity.
 
 ## Network game flow (TCP)
-Server: Start Network Game -> lobby (closes after 5 minutes) -> Start Game (the server or any client) -> controller
+Server: Start Network Game -> lobby (stays open until you start or leave it) -> Start Game (the server or any client) -> controller
 setup screen, players placed automatically (slot i = i-th player of the lobby, you are "KEY 0", the others "NET",
 names shown) -> every player presses Enter to lock his position ("LOCKED") -> when all are locked the game starts.
 Client: Join Network Game -> address and port -> Join -> the same lobby as the server -> Start Game -> setup screen as above.

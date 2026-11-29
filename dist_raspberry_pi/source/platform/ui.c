@@ -50,7 +50,6 @@ static int parse_port(const char *t) {
 static void (__stdcall *pSleep)(DWORD);
 static DWORD (__stdcall *pTick)(void);
 static DWORD ticks(void) { if (!pTick) pTick = bm_api("kernel32.dll", "GetTickCount"); return pTick(); }
-#define LOBBY_TIMEOUT_MS (5 * 60 * 1000)   /* the server lobby closes after five minutes */
 static void nap(void) { if (!pSleep) pSleep = bm_api("kernel32.dll", "Sleep"); pSleep(12); }
 
 /* ---- inline editing ------------------------------------------------------------------------------------------
@@ -102,13 +101,11 @@ int bm_lobby_server(void) {
     char names[10][NAMELEN];
     int sel = 0, port = bm_cfg.port, listening, result = 0, n, done = 0;
     bm_utoa(portbuf, (unsigned)bm_cfg.port);
-    DWORD t0;
     layout();
     bm_log("ui: server lobby: enter");
     bm_g_enter();
     bm_log("ui: server lobby: entered");
     bm_local_addresses(addrs, sizeof addrs);
-    t0 = ticks();
     listening = (bm_net_host_listen(port) == 0);
     if (listening) bm_strcpy(status, "Waiting for players...");
     else { bm_strcpy(status, "TCP port "); cat_num(status, port); bm_strcat(status, " is in use - choose another"); }
@@ -122,9 +119,6 @@ int bm_lobby_server(void) {
         row(1, sel == 0 ? "Type the port, Enter applies it" : status);
         bm_strcpy(line, "Others connect to: "); bm_strcat(line, addrs);
         row(2, line);
-        { DWORD left = (LOBBY_TIMEOUT_MS - (ticks() - t0)) / 1000;
-          bm_strcpy(line, "The lobby closes in "); cat_num(line, (int)(left / 60)); bm_strcat(line, ":"); if (left % 60 < 10) bm_strcat(line, "0"); cat_num(line, (int)(left % 60));
-          row(3, line); }
         row(4, "Players in the lobby:");
         draw_players(5);
         row(ROW_START, n >= 2 ? "Start Game" : "Start Game  (waiting for a player)");
@@ -134,7 +128,6 @@ int bm_lobby_server(void) {
         bm_g_present();
         nap();
 
-        if (ticks() - t0 >= LOBBY_TIMEOUT_MS) { done = 1; break; }              /* nobody came in five minutes */
         if (bm_net_start_requested() && n >= 2) { bm_net_send_start(); result = 1; break; }
         key = bm_g_key();
         if (key == -1 || key == -2) continue;

@@ -41,7 +41,9 @@ static void load_k32(void) {
 /* ---------------------------------------------------------------- CFG.INI
  * The shipped CFG.INI names the machine it was created on (hdhome=C:\INTRPLAY\BOMBRMAN, ...)
  * and the game crashes in its own error handler when that directory is missing.  Point both
- * home directories at the folder the executable lives in. */
+ * home directories at the folder the executable lives in - written as ".", because bm_start makes that folder the current
+ * one.  The game keeps these paths in buffers of 100 and 128 bytes and reads at most 99 characters of a line, so a full
+ * path in a deeply nested folder was cut off and the game crashed at start. */
 static void fix_cfg(void) {
     char path[MAX_PATH], *buf, *out, *p, *e;
     HANDLE h; DWORD size, got;
@@ -64,11 +66,8 @@ static void fix_cfg(void) {
         while (*eol && *eol != '\n') eol++;
         if (!bm_strnicmp(p, "hdhome=", 7) || !bm_strnicmp(p, "cdhome=", 7)) isHome = 1;
         if (isHome) {
-            const char *dir = bm_cfg.exedir; int n;
             memcpy(e, p, 7); e += 7;
-            n = bm_strlen(dir); if (n && dir[n - 1] == '\\') n--;
-            memcpy(e, dir, (unsigned)n); e += n;
-            *e++ = '\r'; *e++ = '\n';
+            *e++ = '.'; *e++ = '\r'; *e++ = '\n';
         } else {
             memcpy(e, p, (unsigned)(eol - p)); e += eol - p;
             if (*eol) *e++ = '\n';

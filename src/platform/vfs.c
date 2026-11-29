@@ -125,7 +125,8 @@ static const char *redir(const char *in, char *out) {
     if (last < 0) {
         if (n > 1 && in[1] == ':') return in;                       /* "C:name": a drive's own current folder */
     } else {
-        if (last + 1 != d || bm_strnicmp(in, bm_cfg.exedir, (unsigned)d)) return in;     /* a file in another folder */
+        int here = last == 1 && in[0] == '.';                       /* "./name": the home folder is "." (startup.c) */
+        if (!here && (last + 1 != d || bm_strnicmp(in, bm_cfg.exedir, (unsigned)d))) return in;     /* a file in another folder */
         file = in + last + 1;
     }
     if (!*file || *file == '.') return in;
