@@ -196,9 +196,15 @@ POSIX, together with the unchanged platform layer (`src/platform`). `distlinux86
 `atomicbomberman/` with `AtomicBomberman.sh`, the program and `DATA/` (the sound libraries are in `DATA/lib`).
 The folder is complete on its own, game data included: take `distlinux86/`, install gcc and SDL2
 (`sudo apt install gcc libsdl2-2.0-0`), run `sh build.sh` and start `atomicbomberman/AtomicBomberman.sh`.
-Tested: main menu, single player, sound and the network lobby on x86-64 Linux; single player on a Raspberry Pi 4
+Tested: main menu, single player, sound and the network lobby on x86-64 Linux; single player on a Raspberry Pi 3
 (aarch64, SDL2 / Wayland). **Not verified:** a complete network match between two machines on Linux, and play with Windows
-players; on the Raspberry Pi the game is too slow for comfortable play.
+players. On the Raspberry Pi 3 the game runs at its full 60 frames per second; frames are shown by their own thread, and
+the small display path shows about 40 of them per second. Use a good power supply: an under-voltage Pi runs at half speed.
+
+## Raspberry Pi (copy, build, play)
+`dist_raspberry_pi/` is complete on its own: copy it to a Raspberry Pi 3 or newer, run `sh build.sh` inside it (about 10 minutes on
+a Pi 3; it installs gcc and SDL2 if missing) and start `atomicbomberman/AtomicBomberman.sh`, or Games -> Atomic Bomberman in the
+desktop menu. Tested on a Pi 3 Model B, 64-bit, with desktop; 32-bit systems, the plain console and other models are untested.
 
 ## Not done / not verified
 

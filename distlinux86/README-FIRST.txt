@@ -20,4 +20,4 @@ Without a desktop (Linux console) SDL draws straight to the screen (KMS/DRM).
 
 Network play uses TCP only: Start Network Game opens a lobby (port field at the top), Join Network Game asks for
 the server address and port. Up to 10 players.
-Known: on a Raspberry Pi the game is still too slow for comfortable play (work in progress).
+Raspberry Pi 3: the game runs at full speed; use a good power supply (an under-voltage Pi runs at half speed).

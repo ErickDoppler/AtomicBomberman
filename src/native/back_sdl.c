@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 
 /* ---- the part of the SDL2 API in use (ABI of SDL 2.0.x) ---- */
 typedef struct SDL_Window SDL_Window;
@@ -42,6 +43,8 @@ void SDL_PauseAudio(int pause);
 void SDL_LockAudio(void);
 void SDL_UnlockAudio(void);
 void SDL_Delay(uint32_t ms);
+void SDL_DestroyRenderer(SDL_Renderer *r);
+void SDL_DestroyTexture(SDL_Texture *t);
 
 #define SDL_INIT_AUDIO 0x10u
 #define SDL_INIT_VIDEO 0x20u
@@ -95,43 +98,111 @@ int back_init(void) {
 
 void back_title(const char *t) { if (win) SDL_SetWindowTitle(win, t); }
 
+/* ---------------------------------------------------------------- showing frames
+ * Putting a picture on the screen takes long on small machines (on a Raspberry Pi 3 about 25 ms: more than a whole frame
+ * of the game's 60 per second), and the game's clock is its frame count - waiting for the screen made it run in slow
+ * motion.  So frames are shown by their own thread: the game hands over a copy of the 8-bit picture and goes on; the
+ * thread shows the newest one as fast as the screen takes them (frames in between are skipped).  The renderer belongs to
+ * that thread.  BM_NOTHREAD=1 shows frames from the game's thread instead. */
+static pthread_t show_thread;
+static pthread_mutex_t show_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t show_cv = PTHREAD_COND_INITIALIZER;
+static uint8_t *next_pix, *work_pix;            /* the picture waiting to be shown / being shown */
+static uint32_t next_pal[256], work_pal[256];
+static int pending, quitting, ready, threaded;
+
+static void renderer_open(void) {
+    ren = SDL_CreateRenderer(win, -1, getenv("BM_VSYNC") ? SDL_RENDERER_PRESENTVSYNC : 0);
+    if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
+    if (!ren) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); return; }
+    if (getenv("BM_FPS")) { SDL_RendererInfo ri; if (!SDL_GetRendererInfo(ren, &ri)) fprintf(stderr, "SDL video driver %s, renderer %s flags %x\n", SDL_GetCurrentVideoDriver(), ri.name, ri.flags); }
+    SDL_RenderSetLogicalSize(ren, vw, vh);                            /* keeps the 4:3 shape, black bars around */
+    tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, vw, vh);
+}
+static void renderer_close(void) {
+    if (tex) SDL_DestroyTexture(tex);
+    if (ren) SDL_DestroyRenderer(ren);
+    tex = 0; ren = 0;
+}
+static void show(const uint8_t *pix, const uint32_t *pal) {
+    static uint64_t t_conv, t_upd, t_pres; static unsigned cnt; static uint64_t since;
+    int n = vw * vh, i; uint64_t t0 = SDL_GetTicks64();
+    if (!tex || !rgb) return;
+    for (i = 0; i < n; i++) rgb[i] = 0xFF000000u | pal[pix[i]];
+    t_conv += SDL_GetTicks64() - t0; t0 = SDL_GetTicks64();
+    SDL_UpdateTexture(tex, 0, rgb, vw * 4);
+    SDL_RenderClear(ren);
+    SDL_RenderCopy(ren, tex, 0, 0);
+    t_upd += SDL_GetTicks64() - t0; t0 = SDL_GetTicks64();
+    SDL_RenderPresent(ren);
+    t_pres += SDL_GetTicks64() - t0;
+    if (getenv("BM_FPS") && ++cnt % 120 == 0) {
+        uint64_t now = SDL_GetTicks64();
+        fprintf(stderr, "screen: %.1f pictures/s; per picture ms: convert %.1f upload+copy %.1f present %.1f\n",
+                since ? 120000.0 / (double)(now - since) : 0.0, t_conv / 120.0, t_upd / 120.0, t_pres / 120.0);
+        since = now; t_conv = t_upd = t_pres = 0;
+    }
+}
+static void *show_main(void *arg) {
+    (void)arg;
+    renderer_open();
+    pthread_mutex_lock(&show_mu); ready = 1; pthread_cond_broadcast(&show_cv); pthread_mutex_unlock(&show_mu);
+    for (;;) {
+        pthread_mutex_lock(&show_mu);
+        while (!pending && !quitting) pthread_cond_wait(&show_cv, &show_mu);
+        if (quitting) { pthread_mutex_unlock(&show_mu); break; }
+        memcpy(work_pix, next_pix, (size_t)vw * (size_t)vh); memcpy(work_pal, next_pal, sizeof work_pal);
+        pending = 0;
+        pthread_mutex_unlock(&show_mu);
+        show(work_pix, work_pal);
+    }
+    renderer_close();
+    return 0;
+}
+static void show_stop(void) {                   /* also at exit: the thread must not be drawing while the program ends */
+    if (!threaded) return;
+    pthread_mutex_lock(&show_mu); quitting = 1; pthread_cond_broadcast(&show_cv); pthread_mutex_unlock(&show_mu);
+    pthread_join(show_thread, 0);
+    threaded = 0; quitting = 0; ready = 0; pending = 0;
+}
+
 void back_set_mode(int w, int h) {
+    static int at_exit;
     int scale = 2; const char *e = getenv("BM_SCALE"); SDL_Rect r;
+    show_stop();
+    renderer_close();
     vw = w; vh = h;
     if (SDL_GetDisplayBounds(0, &r) == 0 && !e) {                    /* the biggest whole multiple that fits ~90 % of the screen */
         scale = r.h * 9 / 10 / h < r.w * 9 / 10 / w ? r.h * 9 / 10 / h : r.w * 9 / 10 / w;
         if (scale < 1) scale = 1; if (scale > 4) scale = 4;
     } else if (e) scale = atoi(e) / 100 > 0 ? atoi(e) / 100 : 1;
     free(rgb); rgb = (uint32_t *)malloc((size_t)w * (size_t)h * 4);
+    free(next_pix); next_pix = (uint8_t *)calloc(1, (size_t)w * (size_t)h);
+    free(work_pix); work_pix = (uint8_t *)calloc(1, (size_t)w * (size_t)h);
     if (!win) {
         win = SDL_CreateWindow("Atomic Bomberman", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w * scale, h * scale, SDL_WINDOW_SHOWN);
         if (!win) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); exit(1); }
-        ren = SDL_CreateRenderer(win, -1, getenv("BM_VSYNC") ? SDL_RENDERER_PRESENTVSYNC : 0);
-        if (!ren) ren = SDL_CreateRenderer(win, -1, 0);
-        if (!ren) { fprintf(stderr, "SDL: %s\n", SDL_GetError()); exit(1); }
-        if (getenv("BM_FPS")) { SDL_RendererInfo ri; if (!SDL_GetRendererInfo(ren, &ri)) fprintf(stderr, "SDL video driver %s, renderer %s flags %x\n", SDL_GetCurrentVideoDriver(), ri.name, ri.flags); }
-        SDL_RenderSetLogicalSize(ren, w, h);                          /* keeps the 4:3 shape, black bars around */
         SDL_ShowCursor(0);
-        if (getenv("BM_FULLSCREEN")) back_fullscreen(1);
+        /* a screen too low for the window and its title bar (the small displays of a Raspberry Pi): full screen */
+        if (getenv("BM_FULLSCREEN") || (!getenv("BM_WINDOW") && !e && SDL_GetDisplayBounds(0, &r) == 0 && r.h < h + 60)) back_fullscreen(1);
     }
-    if (tex) { /* a new mode: the old texture is simply replaced */ }
-    tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+    if (!getenv("BM_NOTHREAD") && pthread_create(&show_thread, 0, show_main, 0) == 0) {
+        threaded = 1;
+        pthread_mutex_lock(&show_mu); while (!ready) pthread_cond_wait(&show_cv, &show_mu); pthread_mutex_unlock(&show_mu);
+        if (!at_exit) { at_exit = 1; atexit(show_stop); }
+    } else renderer_open();
+    if (!ren) exit(1);
 }
 
 void back_present(const uint8_t *pix, const uint32_t *pal, int w, int h) {
-    int n = w * h, i;
     frame_n++;
-    if (!tex || !rgb) return;
-    static uint64_t t_conv, t_upd, t_pres; static unsigned cnt; uint64_t t0 = SDL_GetTicks64();
-    for (i = 0; i < n; i++) rgb[i] = 0xFF000000u | pal[pix[i]];
-    t_conv += SDL_GetTicks64() - t0; t0 = SDL_GetTicks64();
-    SDL_UpdateTexture(tex, 0, rgb, w * 4);
-    SDL_RenderClear(ren);
-    SDL_RenderCopy(ren, tex, 0, 0);
-    t_upd += SDL_GetTicks64() - t0; t0 = SDL_GetTicks64();
-    SDL_RenderPresent(ren);
-    t_pres += SDL_GetTicks64() - t0;
-    if (getenv("BM_FPS") && ++cnt % 120 == 0) { fprintf(stderr, "per frame ms: convert %.1f upload+copy %.1f present %.1f\n", t_conv / 120.0, t_upd / 120.0, t_pres / 120.0); t_conv = t_upd = t_pres = 0; }
+    if (w != vw || h != vh || !next_pix) return;
+    if (!threaded) { show(pix, pal); return; }
+    pthread_mutex_lock(&show_mu);
+    memcpy(next_pix, pix, (size_t)w * (size_t)h); memcpy(next_pal, pal, sizeof next_pal);
+    pending = 1;
+    pthread_cond_signal(&show_cv);
+    pthread_mutex_unlock(&show_mu);
 }
 
 /* SDL scan code (USB usage) -> DirectInput scan code */

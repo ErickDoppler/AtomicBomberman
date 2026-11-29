@@ -22,3 +22,6 @@ DedicatedServer/server.log
 
 # the built game of the Linux distribution (the data in distlinux86/source/DATA is committed: the folder builds on its own)
 distlinux86/atomicbomberman/
+dist_raspberry_pi/atomicbomberman/
+dist_raspberry_pi/.build/
+!/dist_raspberry_pi/source/DATA/**
