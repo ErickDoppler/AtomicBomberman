@@ -7,11 +7,11 @@
 > asset converters and the bug fixes in this repository. This is an unofficial fan preservation project, not
 > affiliated with or endorsed by the original authors or publishers.
 >
-> **What is where.** The *repository* contains source code and tools only - no game data and no original executable.
-> The *release downloads* contain a complete, ready-to-play game: the restored program together with the game's graphics,
-> sound, levels and texts converted to PNG / Ogg Vorbis (the old PCX / raw-sound files are not included). Those assets are
-> the work of Hudson Soft / Interplay and are distributed here unchanged in content, as a preservation project, without any
-> claim of ownership. Anyone can read, pull and fork this repository; only the owner pushes and merges.
+> **What is where.** The *release downloads* and the Linux folder `distlinux86/` contain a complete, ready-to-play game:
+> the restored program together with the game's graphics, sound, levels and texts converted to PNG / Ogg Vorbis (the old
+> PCX / raw-sound files and the original executable are not included). Those assets are the work of Hudson Soft / Interplay
+> and are distributed here unchanged in content, as a preservation project, without any claim of ownership. Anyone can read,
+> pull and fork this repository; only the owner pushes and merges.
 
 This project takes the original `BM95.EXE` (Hudson Soft / Interplay, 1997), restores its
 assembly source, replaces the IPX network layer with TCP, and converts the DOS-era assets
@@ -194,7 +194,8 @@ translated to C (`tools/x2c`, a static x86 -> C translator; the translated sourc
 (`src/native`) that replaces the Windows API (files, window and messages, DirectDraw / DirectInput / DirectSound, sockets) with SDL2 and
 POSIX, together with the unchanged platform layer (`src/platform`). `distlinux86/build.sh` builds it and creates
 `atomicbomberman/` with `AtomicBomberman.sh`, the program and `DATA/` (the sound libraries are in `DATA/lib`).
-Needs gcc and SDL2 (`sudo apt install gcc libsdl2-2.0-0`), and your own game data (see `distlinux86/README-FIRST.txt`).
+The folder is complete on its own, game data included: take `distlinux86/`, install gcc and SDL2
+(`sudo apt install gcc libsdl2-2.0-0`), run `sh build.sh` and start `atomicbomberman/AtomicBomberman.sh`.
 Tested: main menu, single player, sound and the network lobby on x86-64 Linux; single player on a Raspberry Pi 4
 (aarch64, SDL2 / Wayland). **Not verified:** a complete network match between two machines on Linux, and play with Windows
 players; on the Raspberry Pi the game is too slow for comfortable play.
