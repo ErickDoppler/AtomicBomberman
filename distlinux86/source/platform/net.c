@@ -604,7 +604,9 @@ BM_SHIM(int, getsockname, 3, (SOCK s, ipxaddr_t *a, int *len)) {
 /* The game's receive routine first asks FIONREAD how many bytes the next datagram has and only calls
  * recvfrom when that is not zero; FIONBIO (switch to non-blocking, always the case here) needs nothing. */
 #define FIONREAD_ 0x4004667fUL
-BM_SHIM(int, ioctlsocket, 3, (SOCK s, long cmd, unsigned long *arg)) {
+/* arg points into the game: a Windows "unsigned long" is 32 bits - on 64-bit Linux an 8-byte write here destroyed the
+   variable next to it and the joining game looped for ever */
+BM_SHIM(int, ioctlsocket, 3, (SOCK s, long cmd, unsigned *arg)) {
     if ((unsigned long)cmd == FIONREAD_) {
         vsock_t *v = vget(s);
         int i, n = 0;
@@ -613,7 +615,7 @@ BM_SHIM(int, ioctlsocket, 3, (SOCK s, long cmd, unsigned long *arg)) {
         for (i = qhead; i != qtail; i = (i + 1) % NQ)
             if (queue[i].dsock == v->bound) { n = queue[i].len > 0 ? queue[i].len : 1; break; }
         unlock();
-        *arg = (unsigned long)n;
+        *arg = (unsigned)n;
         return 0;
     }
     return 0;

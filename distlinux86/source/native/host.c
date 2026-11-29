@@ -149,7 +149,11 @@ extern void bm_start(void);                         /* src/platform/startup.c: p
 void w32_init(void);                                /* w32.c */
 void w32_pump(void);
 
-void host_pump(void) { w32_pump(); }
+/* The translated game has one machine state (its registers are global variables), so only the game's own thread may run
+ * guest code.  The platform layer's network threads sleep through the same Sleep() as the game: without this check their
+ * sleeping delivered window messages and timers - guest code - from a second thread and corrupted the registers. */
+static __thread int on_game_thread;
+void host_pump(void) { if (on_game_thread) w32_pump(); }
 
 static void load_image(void) {
     unsigned i;
@@ -168,6 +172,7 @@ static void crashed(uintptr_t fault, uintptr_t code) {
 int main(int argc, char **argv) {
     unsigned i;
     host_argc = argc; host_argv = argv;
+    on_game_thread = 1;
     sys_on_crash(crashed);
     if (!sys_map_fixed(GUEST_LO, GUEST_HI - GUEST_LO)) {
         fprintf(stderr, "cannot map the game's address space at %08x-%08x\n", GUEST_LO, GUEST_HI);
