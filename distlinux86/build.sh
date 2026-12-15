@@ -78,13 +78,14 @@ for f in gen/imports gen/hostsyms gen/image native/w32user native/ddraw_n native
   OBJS="$OBJS $o"
 done
 echo "Linking ..."
-rm -rf "$OUT"
 mkdir -p "$OUT"
+rm -f "$OUT/AtomicBomberman"
 $CC -o "$OUT/AtomicBomberman" $OBJS $LIBS
 
 # --- the game folder -----------------------------------------------------------------------------------------------------
 echo "Copying the game data ..."
-cp -r "$SRC/DATA" "$OUT/DATA"
+mkdir -p "$OUT/DATA"
+cp -r "$SRC/DATA/." "$OUT/DATA/"      # settings and statistics of an earlier build stay: they are not part of the source data
 rm -f "$OUT"/DATA/*.dll "$OUT"/DATA/*.DLL
 [ -n "$BUNDLED" ] && { mkdir -p "$OUT/DATA/lib" && cp "$BUNDLED"/*.so* "$OUT/DATA/lib/"; }
 cat > "$OUT/AtomicBomberman.sh" <<'LEOF'
