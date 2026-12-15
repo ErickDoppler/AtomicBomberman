@@ -1,13 +1,13 @@
-# Atomic Bomberman (1997) – restored source, Windows 7–11, TCP network play
+# Atomic Bomberman (1997) – restored source for Windows, Linux and Raspberry Pi, TCP network play
 
 > **Credits and ownership.** I claim **no credit and no ownership** over the original Atomic Bomberman game
 > code, graphics, sound or design. Atomic Bomberman is the work of **Hudson Soft / Interplay (1997)** and
 > belongs to its rightful owners. All I did is *fix 30-year-old software* so that it runs again on current
-> systems: the build tooling, the Windows compatibility layer, the TCP networking, the dedicated server, the
+> systems: the build tooling, the Windows compatibility layer, the portable Linux / Raspberry Pi build, the TCP networking, the dedicated server, the
 > asset converters and the bug fixes in this repository. This is an unofficial fan preservation project, not
 > affiliated with or endorsed by the original authors or publishers.
 >
-> **What is where.** The *release downloads* and the Linux folder `distlinux86/` contain a complete, ready-to-play game:
+> **What is where.** The *release downloads* and the folders `distlinux86/` (Linux) and `dist_raspberry_pi/` contain a complete, ready-to-play game:
 > the restored program together with the game's graphics, sound, levels and texts converted to PNG / Ogg Vorbis (the old
 > PCX / raw-sound files and the original executable are not included). Those assets are the work of Hudson Soft / Interplay
 > and are distributed here unchanged in content, as a preservation project, without any claim of ownership. Anyone can read,
@@ -22,6 +22,24 @@ to PNG / Ogg Vorbis.  The converted game (data included) is in the releases; `to
 | assets | 462 MB (2027 raw sounds, 62 PCX, ...) | **71 MB** (`dist/`) |
 | network | IPX / modem / serial | **TCP** (host on a port, or join IP:port) + modem / serial |
 | Windows | crashes on current Windows (see below) | starts from any folder, Win 7 – 11 |
+| Linux, Raspberry Pi | DOS / Windows only | **runs natively**: Linux x86-64 and Raspberry Pi 3 or newer (64-bit), built from the included source |
+
+## Which system, which download
+
+Take the zip for your system from the [releases](https://github.com/ErickDoppler/AtomicBomberman/releases). Every one is a complete game
+(program and data).  Network play is TCP only; a game between a Linux or Raspberry Pi machine and Windows players has not been tried yet.
+
+| System | Download / folder | How to start |
+|---|---|---|
+| **Windows 7 - 11** | `windows.zip` | extract, start `AtomicBomberman.exe` |
+| **Linux x86-64** (Ubuntu, Debian, ...) | `linux-x86_64.zip` or the folder `distlinux86/` | `sudo apt install gcc libsdl2-2.0-0`, `sh build.sh`, then `atomicbomberman/AtomicBomberman.sh` |
+| **Raspberry Pi 3 or newer** (Raspberry Pi OS, with desktop) | `raspberry-pi.zip` or the folder `dist_raspberry_pi/` | `sh build.sh` (about 20 minutes on a Pi 3), then `atomicbomberman/AtomicBomberman.sh` or Games -> Atomic Bomberman |
+| any system with Python 3.7+ | `dedicated-server.zip` | a server without a player of its own, see below |
+
+On Linux and Raspberry Pi the program is built on your machine from C source (translated from the restored program), so a
+build takes a few minutes; the build scripts install nothing but a C compiler and SDL2 and keep your settings when you build again.
+Linux x86-64 has been built and started on Ubuntu; the Raspberry Pi version has been played on a Pi 3 Model B (64-bit, desktop). See
+"Linux (portable build)" and "Raspberry Pi" below for what is verified and what is not.
 
 ## Screenshots
 Frames of the running game (the artwork belongs to the original authors, see the credits above).
@@ -71,6 +89,9 @@ log_file = server.log                      ; empty = console only
 **Check it** with `python DedicatedServer/tests/selftest.py` (fake players against a real server process). More details: [DedicatedServer/README.md](DedicatedServer/README.md).
 
 ## Play
+
+On Linux and Raspberry Pi start `atomicbomberman/AtomicBomberman.sh` (it takes the same options as below, for example
+`./AtomicBomberman.sh -skipintro`); F12 switches between window and full screen.  The examples below are for Windows:
 
 ```
 dist\AtomicBomberman.exe                      normal start
